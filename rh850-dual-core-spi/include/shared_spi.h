@@ -17,6 +17,7 @@ typedef enum {
     SPI_WRONG_CORE,
     SPI_INVALID,
     SPI_IO_ERROR,
+    /* Retained for compatibility with the previous port interface. */
     SPI_LOCK_ERROR
 } SpiResult;
 
@@ -25,6 +26,9 @@ typedef struct {
     uint8_t *rx;        /* NULL discards received bytes. */
     size_t length;
 } SpiSegment;
+
+/* Call from one core before either core can access the bus. */
+void SharedSpi_Init(void);
 
 /* One CS assertion spans all segments. CS is selected by the calling core. */
 SpiResult SharedSpi_Transfer(const SpiSegment *segments, size_t count);

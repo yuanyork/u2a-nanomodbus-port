@@ -1,4 +1,10 @@
 #include "spi_port.h"
+#include "spi_bus_lock.h"
+
+void SharedSpi_Init(void)
+{
+    SpiBusLock_Release();
+}
 
 SpiResult SharedSpi_Transfer(const SpiSegment *segments, size_t count)
 {
@@ -19,9 +25,8 @@ SpiResult SharedSpi_Transfer(const SpiSegment *segments, size_t count)
         frame_bytes += segments[i].length;
     }
 
-    const SpiResult lock = SpiPort_TryLock();
-    if (lock != SPI_OK) {
-        return lock;
+    if (!SpiBusLock_TryAcquire()) {
+        return SPI_RETRY;
     }
 
     SpiPort_SetCs(core, true);
@@ -30,6 +35,6 @@ SpiResult SharedSpi_Transfer(const SpiSegment *segments, size_t count)
         SpiPort_AbortAndIdle();
     }
     SpiPort_SetCs(core, false);
-    SpiPort_Unlock();
+    SpiBusLock_Release();
     return completed ? SPI_OK : SPI_IO_ERROR;
 }

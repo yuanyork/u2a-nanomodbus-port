@@ -10,8 +10,7 @@ extern "C" {
 
 uint8_t SpiPort_CoreId(void);
 uint32_t SpiPort_NowUs(void); /* Free-running counter, modulo 2^32. */
-SpiResult SpiPort_TryLock(void); /* SPI_OK, SPI_RETRY, or SPI_LOCK_ERROR. */
-void SpiPort_Unlock(void);
+/* Hardware only. SharedSpi_Transfer serializes calls to the port. */
 void SpiPort_SetCs(uint8_t device, bool active);
 
 /*

@@ -13,7 +13,7 @@ static void fatal_bus(void)
     }
 }
 
-bool Rh850Spi_InitBeforeTasks(void)
+bool Rh850Spi_InitHardware(void)
 {
     if (!BoardMspi_Init()) {
         return false;
@@ -39,23 +39,6 @@ uint8_t SpiPort_CoreId(void)
 uint32_t SpiPort_NowUs(void)
 {
     return BoardMspi_NowUs();
-}
-
-SpiResult SpiPort_TryLock(void)
-{
-    TryToGetSpinlockType acquired;
-    const StatusType status = TryToGetSpinlock(SpiBusSpinlock, &acquired);
-    if (status != E_OK) {
-        return SPI_LOCK_ERROR;
-    }
-    return acquired == TRYTOGETSPINLOCK_SUCCESS ? SPI_OK : SPI_RETRY;
-}
-
-void SpiPort_Unlock(void)
-{
-    if (ReleaseSpinlock(SpiBusSpinlock) != E_OK) {
-        fatal_bus();
-    }
 }
 
 void SpiPort_SetCs(uint8_t device, bool active)

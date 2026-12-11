@@ -18,7 +18,9 @@ uint8_t BoardMspi_Read(void);
 bool BoardMspi_AbortAndIdle(uint32_t timeout_us); /* Stop clocks, flush and restore. */
 void BoardMspi_Fatal(void); /* Request coordinated shutdown/reset. */
 
-/* Call from the common startup path, before either EEPROM task is enabled. */
+bool Rh850Spi_InitHardware(void);
+
+/* Application startup entry point. Run once before either task is enabled. */
 bool Rh850Spi_InitBeforeTasks(void);
 
 #endif

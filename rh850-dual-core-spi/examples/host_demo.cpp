@@ -1,4 +1,5 @@
 #include "eeprom.h"
+#include "spi_bus_lock.h"
 #include "spi_port.h"
 
 #include <algorithm>
@@ -59,10 +60,8 @@ struct Chip {
 
 std::array<Chip, 2> chips;
 std::atomic<uint32_t> clock_us{UINT32_MAX - 2000};
-std::atomic_flag bus_lock = ATOMIC_FLAG_INIT;
 thread_local uint8_t core = SPI_CORE_INVALID;
-thread_local bool owns_bus = false;
-int selected = deselected;
+std::atomic<int> selected{deselected};
 std::array<uint8_t, SPI_MAX_FRAME_BYTES> frame{};
 size_t frame_size = 0;
 bool overlapped = false;
@@ -126,29 +125,12 @@ extern "C" uint32_t SpiPort_NowUs()
     return clock_us.load();
 }
 
-extern "C" SpiResult SpiPort_TryLock()
-{
-    require(!owns_bus, "same core attempted to take the lock twice");
-    if (bus_lock.test_and_set(std::memory_order_acquire)) {
-        return SPI_RETRY;
-    }
-    owns_bus = true;
-    return SPI_OK;
-}
-
-extern "C" void SpiPort_Unlock()
-{
-    require(owns_bus && selected == deselected, "unlocked before CS was high");
-    owns_bus = false;
-    bus_lock.clear(std::memory_order_release);
-}
-
 extern "C" void SpiPort_SetCs(uint8_t device, bool active)
 {
-    require(owns_bus && device == core, "wrong core or CS changed without the lock");
+    require(device == core, "wrong core selected this EEPROM");
     if (active) {
-        require(selected == deselected, "two CS lines asserted");
-        selected = device;
+        int expected = deselected;
+        require(selected.compare_exchange_strong(expected, device), "two CS lines asserted");
         frame_size = 0;
     } else {
         require(selected == device, "deselected the wrong EEPROM");
@@ -159,7 +141,7 @@ extern "C" void SpiPort_SetCs(uint8_t device, bool active)
 
 extern "C" bool SpiPort_Exchange(const SpiSegment *segments, size_t count)
 {
-    require(owns_bus && selected == core, "SPI exchange without owning the bus");
+    require(selected == core, "SPI exchange without owning the bus");
     if (fail_exchange) {
         fail_exchange = false;
         return false;
@@ -191,13 +173,14 @@ extern "C" bool SpiPort_Exchange(const SpiSegment *segments, size_t count)
 
 extern "C" void SpiPort_AbortAndIdle()
 {
-    require(owns_bus && selected == core, "abort without owning the bus");
+    require(selected == core, "abort without owning the bus");
     ++aborts;
     frame_size = 0;
 }
 
 int main()
 {
+    SharedSpi_Init();
     for (auto &chip : chips) {
         chip.bytes.fill(0xff);
     }
@@ -225,14 +208,14 @@ int main()
     require(Eeprom_Init(&device, SPI_CORE0) == EEPROM_OK, "core 0 initialization failed");
     const uint8_t rdsr = 0x05;
     const SpiSegment segment = {&rdsr, nullptr, 1};
-    require(SpiPort_TryLock() == SPI_OK, "test setup could not take the bus");
+    require(SpiBusLock_TryAcquire(), "test setup could not take the upper-layer lock");
     std::thread contender([&] {
         core = SPI_CORE1;
         require(SharedSpi_Transfer(&segment, 1) == SPI_RETRY, "contender failed to defer");
         require(Eeprom_Poll(&device) == EEPROM_WRONG_CORE, "core 1 used EEPROM0 context");
     });
     contender.join();
-    SpiPort_Unlock();
+    SpiBusLock_Release();
 
     uint8_t byte = 0;
     fail_exchange = true;

@@ -1,4 +1,5 @@
 #include "Os.h"
+#include "board_mspi.h"
 #include "eeprom.h"
 
 /* Choose an application-reserved EEPROM offset before enabling these tasks. */
@@ -10,6 +11,15 @@ static const uint8_t data0[] = {0x10, 0x11, 0x12, 0x13};
 static const uint8_t data1[] = {0x20, 0x21, 0x22, 0x23};
 volatile EepromResult Core0_EepromResult = EEPROM_RETRY;
 volatile EepromResult Core1_EepromResult = EEPROM_RETRY;
+
+bool Rh850Spi_InitBeforeTasks(void)
+{
+    if (!Rh850Spi_InitHardware()) {
+        return false;
+    }
+    SharedSpi_Init();
+    return true;
+}
 
 static void run_task(Eeprom *chip, uint8_t core, const uint8_t *data, size_t size,
                      volatile EepromResult *result)
