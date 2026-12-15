@@ -1,7 +1,7 @@
 #include "user_e2.h"
 #include "spi_bus_lock.h"
 #include "BspInterface.h"
-#include "e2_project.h"
+#include <e2_project.h>
 
 #if E2_PE != 0 && E2_PE != 1
 #error "Select PE0 or PE1"
@@ -30,20 +30,25 @@ bool UserE2_Init(uint32_t (*now_us)(void), uint32_t startup_timeout_us)
         E2_CAPACITY, E2_PAGE_SIZE, E2_CHUNK_LIMIT, E2_LOCK_WAIT_US,
         E2_LOCAL_CHIP, transfer, now_us
     };
-    if (!startup_timeout_us || !E2_Init(&UserE2, &cfg)) {
+    /* A second PE0 initialization could release a lock held by PE1. */
+    if (UserE2.config.transfer || !now_us || !startup_timeout_us) {
         return false;
     }
-#if E2_PE == 0
-    /* Called once after exclusive BSP initialization and boot reads. */
-    SpiBusLock_Release();
-    SpiStartup_Publish();
-#else
+#if E2_PE == 1
     const uint32_t start = now_us();
     while (!SpiStartup_IsReady()) {
         if ((uint32_t)(now_us() - start) >= startup_timeout_us) {
             return false;
         }
     }
+#endif
+    if (!E2_Init(&UserE2, &cfg)) {
+        return false;
+    }
+#if E2_PE == 0
+    /* Called once after exclusive BSP initialization and boot reads. */
+    SpiBusLock_Release();
+    SpiStartup_Publish();
 #endif
     return true;
 }

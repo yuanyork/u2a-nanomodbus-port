@@ -4,6 +4,8 @@ PE0、PE1 各有一份私有 UserE2 队列。每个主循环调用一次 E2_Serv
 
 ## 编译和启动
 
+将各自工程的 e2_project.h 所在目录加入头文件搜索路径。tests/ 中的 BspInterface.h 和 e2_project.h 仅供主机模拟，目标工程须排除整个 tests/ 目录。PE1 等待超时后队列保持未初始化，启动条件满足后可重新调用 UserE2_Init。初始化成功后再次调用会返回 false，防止清空活动队列和误解锁。
+
 1. 两个工程各加入 e2_queue.c、user_e2.c 以及 ../ports/rh850_ccrh/spi_bus_lock.asm，头文件路径加入本目录、../src 和原厂 BSP 目录。原帧级驱动、PC 测试和主循环示例无需加入。确认两个工程都能合法调用各自 BSP，尤其核对 PE1 库、外设访问权限和初始化要求。
 2. 将 e2_project.example.h 复制为各自的 e2_project.h。分别设置 E2_PE、E2_LOCAL_CHIP，核实 chip 编号、容量、页大小、单次长度上限、地址单位及超时。按 BspInterface.h 调整 user_e2.c 的两个原型调用和 E2_MAP_RESULT。示例假设返回 0 代表成功且总线空闲。若返回 void、成功码不同或有异步传输，须适配真实完成条件。只有确认 CS 已释放、硬件已停止时才返回 BSP_OK_IDLE 或 BSP_ERROR_IDLE。
 3. 两个映像将 SPI_LOCK.bss 映射至同一块支持跨核原子访问的共享 CRAM，8 字节、4 字节对齐，核对 map 和已有共享段。公共启动代码在两核进入应用前清零一次，PE1 不得再次清零。初始化微秒计时器后，PE0 独占完成 BSP 初始化和必要的启动读取，再调用 UserE2_Init(NowUs, 100000U) 发布就绪。PE1 调用同一接口等待，超时预算应覆盖 PE0 启动读取。初始化失败进入系统故障处理。单核复位须先协调两核停用总线。
