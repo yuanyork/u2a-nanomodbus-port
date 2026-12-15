@@ -1,9 +1,2 @@
-/build/
-*.o
-*.obj
-*.a
-*.lib
-*.elf
-*.map
-.vscode/
-.idea/
+/build*/
+
