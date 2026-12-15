@@ -1,5 +1,7 @@
 # RH850/U2A16 双核共享 SPI
 
+**已有封闭 BSP 的工程请使用 [BSP 队列接入说明](bsp_queue/README.md)**。该版本在每次阻塞式 `BspE2*` 调用外加锁，由各核的本地队列保存请求。下文的帧级方案适用于应用能直接控制片选和 SPI 帧的工程。
+
 核 0 通过 CS0 访问 EEPROM0，核 1 通过 CS1 访问 EEPROM1。两颗 25LC256 共用一个 MSPI 控制器及 SCK、MOSI、MISO，各有独立的低有效 GPIO 片选。示例使用 25LC256 的 16 位地址、32 KiB 容量和 64 字节页。芯片内部写周期最长 5 ms。[Microchip 25LC256 数据手册](https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/25AA256-25LC256-SPI-Bus-Serial-EEPROM-20001822J.pdf)
 
 ## 锁的范围
