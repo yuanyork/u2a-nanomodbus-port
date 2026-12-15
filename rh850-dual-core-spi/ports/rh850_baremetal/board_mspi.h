@@ -20,7 +20,10 @@ void BoardMspi_Fatal(void); /* Request coordinated shutdown/reset. */
 
 bool Rh850Spi_InitHardware(void);
 
-/* Application startup entry point. Run once before either task is enabled. */
-bool Rh850Spi_InitBeforeTasks(void);
+/* Return the logical PE number, or SPI_CORE_INVALID for an unsupported PE. */
+uint8_t Board_CoreId(void);
+
+/* Service other foreground work and the watchdog, if required. */
+void Board_RunForeground(uint8_t core);
 
 #endif

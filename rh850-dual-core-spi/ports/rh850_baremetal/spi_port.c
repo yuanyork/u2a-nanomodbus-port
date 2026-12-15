@@ -1,4 +1,3 @@
-#include "Os.h"
 #include "board_mspi.h"
 #include "spi_port.h"
 
@@ -26,14 +25,7 @@ bool Rh850Spi_InitHardware(void)
 
 uint8_t SpiPort_CoreId(void)
 {
-    const CoreIdType core = GetCoreID();
-    if (core == OS_CORE_ID_0) {
-        return SPI_CORE0;
-    }
-    if (core == OS_CORE_ID_1) {
-        return SPI_CORE1;
-    }
-    return SPI_CORE_INVALID;
+    return Board_CoreId();
 }
 
 uint32_t SpiPort_NowUs(void)
